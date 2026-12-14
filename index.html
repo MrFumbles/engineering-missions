@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engineering Missions | Make It Work</title>
+<style>
+:root{color-scheme:light;--purple:#512399;--ink:#301947;--muted:#59436c;--blue:#6a32a8;--cream:#fff1fb;--white:#fff;--orange:#f9e35a;--line:#decbe9;--green:#16664b;font-family:system-ui,sans-serif;line-height:1.5;color:var(--ink);background:var(--cream)}
+*{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible+label,summary:focus-visible{outline:3px solid #8a237c;outline-offset:4px}button:disabled{cursor:default;opacity:.64}h1,h2,h3,p{margin:0 0 .7rem}h1,h2{letter-spacing:-.045em;line-height:1.06}h1{font-size:clamp(2.4rem,6vw,4.3rem)}h2{font-size:clamp(1.75rem,4vw,2.6rem)}.wrap{width:min(960px,calc(100% - 2rem));margin-inline:auto}.mast{background:linear-gradient(108deg,var(--purple),#86267e);color:white;border-bottom:5px solid var(--orange);padding-block:1.35rem}.mast p{color:#fff1ff;margin-bottom:0;font-size:1.05rem}.mast h1{margin-bottom:.45rem}.main{padding-block:1.4rem 2rem}.route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;list-style:none;padding:0;margin:0 0 .85rem}.route li{border:1px solid var(--line);border-radius:8px;padding:.5rem .6rem;background:#fff;font-size:.82rem;color:var(--muted)}.route li[aria-current]{border-color:#6a32a8;background:#f0e2ff;color:#492078;font-weight:750}.route li.done{color:var(--green);border-color:#73a992}.progress{font-size:.88rem;color:var(--muted);margin-bottom:.7rem}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:clamp(1rem,4vw,2rem);box-shadow:0 7px 22px #5123990b}.mission-main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1.25rem;align-items:start}.mission-main.single{grid-template-columns:1fr}.scene{min-height:175px;overflow:hidden;border-radius:12px;border:1px solid #087587;background:#09576a;color:#fff;display:grid;align-content:center;text-align:center;padding:1rem;position:relative;background-image:linear-gradient(#c1ffe62b 1px,transparent 1px),linear-gradient(90deg,#c1ffe62b 1px,transparent 1px);background-size:22px 22px}.scene strong{font-size:clamp(2rem,6vw,3.4rem);letter-spacing:-.04em}.scene p{margin:.25rem 0;color:#e1fff8}.scene canvas{width:100%;height:auto;display:block}.scene figcaption{font-size:.82rem;color:#e1fff8}.scene figure{margin:0}
+fieldset{margin:0 0 .8rem;padding:0;border:0;min-width:0}legend{padding:0;font-size:1.1rem;font-weight:750;margin-bottom:.55rem}.options{display:grid;gap:.5rem}.pick{position:absolute;opacity:0;width:1px;height:1px}.options label{display:flex;align-items:center;gap:.7rem;padding:.63rem .75rem;border:1px solid #9c7cae;border-radius:8px;cursor:pointer;min-height:46px}.options label::before{content:"";border:2px solid #76528a;border-radius:50%;width:.85rem;height:.85rem;flex:0 0 .85rem}.pick:checked+label{border-color:#7534ac;background:#f3e4ff;font-weight:650}.pick:checked+label::before{background:#7534ac;box-shadow:inset 0 0 0 2px #fff}.options label:hover{background:#f9efff}.actions{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-top:.85rem}.primary,.secondary{min-height:44px;border-radius:8px;font-weight:750;padding:.55rem .95rem}.primary{background:#6b2397;color:white;border:1px solid #6b2397}.primary:hover:enabled{background:#4b176b}.secondary{background:#fff;color:#512399;border:1px solid #9c7cae}.feedback{border-left:4px solid #7534ac;background:#f5eaff;padding:.6rem .7rem;border-radius:4px;font-size:.94rem;margin-top:.85rem}.feedback[data-kind="success"]{border-color:#298260;background:#e8f5ed}.feedback[data-kind="retry"]{border-color:#b06021;background:#fff3e6}.feedback:empty{display:none}.hint{margin:.75rem 0;color:var(--muted);font-size:.92rem}.hint summary{cursor:pointer;font-weight:680}.hint p{margin:.3rem 0 0}.test-log{margin:.75rem 0 0;padding-left:1.3rem;font-size:.87rem}.test-log:empty{display:none}.test-log li{margin:.25rem 0}.object-picks{margin-top:1.1rem;max-width:500px}.footer-text{margin-top:1rem;font-size:.87rem;color:var(--muted)}.spaced{margin-top:1rem}
+@media(max-width:650px){.mission-main{grid-template-columns:1fr}.scene{min-height:130px}.route li{padding:.45rem .3rem;font-size:.72rem}.wrap{width:calc(100% - 1.2rem)}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap"><h1>Engineering Missions</h1><p>Spot the problem. Try an idea. See what happens.</p></div>
+</header>
+<main class="wrap main">
+  <ol class="route" id="route" aria-label="Missions"></ol>
+  <p class="progress" id="progress"></p>
+  <section id="screen" class="panel" aria-labelledby="screen-title"></section>
+  <noscript><p>Enable JavaScript in your browser to play Engineering Missions.</p></noscript>
+</main>
+<script>
+"use strict";
+const route = ["Alarm", "Aircraft", "Concrete", "Bridge"];
+const screen = document.querySelector("#screen");
+const state = { mission: -1, step: 0, prediction: "", tests: {} };
+
+function node(tag, text, className) {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+
+function heading(title) {
+  const el = node("h2", title);
+  el.id = "screen-title";
+  el.tabIndex = -1;
+  return el;
+}
+
+function button(label, action, primary = true) {
+  const el = node("button", label, primary ? "primary" : "secondary");
+  el.type = "button";
+  el.addEventListener("click", action);
+  return el;
+}
+
+function show(title, ...children) {
+  const titleEl = heading(title);
+  screen.replaceChildren(titleEl, ...children);
+  document.querySelector("#route").replaceChildren(...route.map((name, i) => {
+    const done = i < state.mission;
+    const item = node("li", done ? "✓ " + name : (i + 1) + ". " + name, done ? "done" : "");
+    if (i === state.mission) item.setAttribute("aria-current", "step");
+    if (done) item.setAttribute("aria-label", name + " complete");
+    return item;
+  }));
+  document.querySelector("#progress").textContent = state.mission < 0 ? "Four missions" :
+    state.mission >= route.length ? "4 of 4 missions complete" :
+    "Mission " + (state.mission + 1) + " of " + route.length;
+  titleEl.focus();
+}
+
+function nextMission() {
+  state.mission += 1;
+  state.step = 0;
+  [alarmMission, aircraftMission, concreteMission, bridgeMission, finish][state.mission]();
+}
+
+function scene(headline, note) {
+  const panel = node("div", "", "scene");
+  panel.append(node("strong", headline), node("p", note));
+  return panel;
+}
+
+function layout(content, visual) {
+  const el = node("div", "", "mission-main" + (visual ? "" : " single"));
+  el.append(content);
+  if (visual) el.append(visual);
+  return el;
+}
+
+function hint(text) {
+  const el = node("details", "", "hint");
+  el.append(node("summary", "Need a hint?"), node("p", text));
+  return el;
+}
+
+function question(config) {
+  const form = node("form");
+  const field = node("fieldset");
+  const options = node("div", "", "options");
+  config.options.forEach(([value, label]) => {
+    const input = node("input", "", "pick");
+    input.type = "radio";
+    input.name = "choice";
+    input.value = value;
+    input.id = "choice-" + value;
+    input.required = true;
+    const labelEl = node("label", label);
+    labelEl.htmlFor = input.id;
+    options.append(input, labelEl);
+  });
+  field.append(node("legend", config.prompt), options);
+  const actions = node("div", "", "actions");
+  const submit = node("button", config.action || "Check my choice", "primary");
+  submit.disabled = true;
+  actions.append(submit);
+  const feedback = node("p", "", "feedback");
+  feedback.setAttribute("role", "status");
+  form.append(field, actions, feedback);
+  if (config.hint) form.append(hint(config.hint));
+  field.addEventListener("change", () => { submit.disabled = false; });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const choice = new FormData(form).get("choice");
+    if (!choice || field.disabled) return;
+    const result = config.check(choice);
+    if (result.text) {
+      feedback.dataset.kind = result.ok ? "success" : "retry";
+      feedback.textContent = result.text;
+    }
+    if (result.ok) {
+      field.disabled = true;
+      submit.disabled = true;
+      const onward = button(config.nextLabel || "Continue", config.next);
+      actions.append(onward);
+      onward.focus();
+    }
+  });
+  return form;
+}
+
+function intro() {
+  show("Make it work", node("p", "You’re the engineer. Fix an alarm, put an aircraft team together, plan a concrete pour and test an arch bridge."),
+    node("p", "Take your time. You can try again and use a hint in each mission."),
+    button("Start mission 1", nextMission));
+}
+
+function alarmMission() {
+  let visual = scene("7:15 am", "Current alarm · Goal 7:03 am");
+  const clock = visual.querySelector("strong");
+  const note = visual.querySelector("p");
+  const form = question({
+    prompt: "Which setting should you change?", options: [
+      ["volume", "Turn up the volume"], ["time", "Set the time to 7:03 am"], ["sound", "Choose a different sound"]
+    ], action: "Run alarm test", hint: "Check when the alarm needs to ring.",
+    check(value) {
+      clock.textContent = value === "time" ? "7:03 am" : "7:15 am";
+      note.textContent = value === "time" ? "Alarm rings on time" : "Alarm still rings late";
+      return value === "time" ? {ok:true,text:"The alarm rings at 7:03 am. You changed the setting that caused the problem."} :
+        {ok:false,text:"The alarm still rings at 7:15 am. The test shows you need to change when it rings."};
+    },
+    nextLabel: "Next mission", next: nextMission
+  });
+  show("Get the alarm right", node("p", "Sam needs to wake up at 7:03 am. The alarm works, but it rings 12 minutes late."), layout(form, visual));
+}
+
+const jobs = [
+  {title:"Build the engine",prompt:"Who should lead the design of the moving parts in the engine?",answer:"mechanical",hint:"Think about machines and moving parts.",explanation:"Mechanical engineers work with machines and moving parts, including engines."},
+  {title:"Make the controls respond",prompt:"Who should lead the work linking sensors, electronics and moving parts in the flight controls?",answer:"mechatronics",hint:"Look for the field that combines mechanics and electronics.",explanation:"Mechatronics engineers bring sensors, electronics, software and moving parts together."},
+  {title:"Program the navigation",prompt:"Who should lead the work writing code that calculates the route?",answer:"software",hint:"Think about who writes and tests instructions for a computer.",explanation:"Software engineers write and test code. Electrical engineers can help design the equipment it runs on."}
+];
+const roles = [["mechanical","Mechanical engineer"],["mechatronics","Mechatronics engineer"],["software","Software engineer"]];
+function aircraftMission() {
+  const job = jobs[state.step];
+  const order = [[1,0,2],[0,2,1],[2,1,0]][state.step];
+  const last = state.step === jobs.length - 1;
+  show("Get the plane ready", node("p", "An aircraft needs a team. Choose who should lead each job."),
+    layout(question({
+      prompt: job.prompt, options: order.map(i => roles[i]), hint: job.hint,
+      check: value => value === job.answer ? {ok:true,text:job.explanation} :
+        {ok:false,text:"That engineer can help the team. Look for the field that best fits this job."},
+      nextLabel: last ? "Next mission" : "Next aircraft job",
+      next: last ? nextMission : () => { state.step += 1; aircraftMission(); }
+    }), scene("Job " + (state.step + 1) + " of 3", job.title)));
+}
+
+function concreteMission() {
+  const chooseTime = state.step === 0;
+  const panel = scene(chooseTime ? "Hot day" : "Cooler night", "Burj Khalifa concrete pour");
+  if (chooseTime) {
+    show("Beat the heat", node("p", "The team needs to keep fresh concrete cooler while they pump it into place. In Dubai, daytime heat makes that harder."),
+      layout(question({
+        prompt:"When should the team plan the pour?", options:[["day","During the day"],["night","At night"]],
+        action:"Compare conditions", hint:"Think about when the air is usually cooler.",
+        check(value) {
+          panel.querySelector("strong").textContent = value === "night" ? "Cooler air" : "Hotter air";
+          return value === "night" ? {ok:true,text:"Cooler night air helps keep the fresh concrete cooler."} :
+            {ok:false,text:"The hotter daytime air adds to the problem. Try a cooler time."};
+        }, nextLabel:"Plan the mix", next:() => {state.step += 1; concreteMission();}
+      }), panel));
+    return;
+  }
+  show("Beat the heat", node("p", "You’ve moved the pour to the cooler night. Now decide how to keep the mix cooler before it goes into the pump."),
+    layout(question({
+      prompt:"Which change helps the team reach its goal?", options:[["warm","Use warmer mixing water"],["chilled","Cool the mix"],["none","Leave the mix as it is"]],
+      action:"Run mix test", hint:"The team wants to lower the mix temperature before pumping.",
+      check(value) {
+        const labels = {warm:"Warmer mix",chilled:"Cooler mix",none:"Same mix"};
+        panel.querySelector("strong").textContent = labels[value];
+        panel.querySelector("p").textContent = "Simplified test result";
+        return value === "chilled" ? {ok:true,text:"The cooler mix and night pour work together. The real project used chilled concrete and poured at night."} :
+          {ok:false,text:"This choice leaves the mix the same or makes it warmer. Try a change that cools it."};
+      }, nextLabel:"Next mission", next:nextMission
+    }), panel));
+}
+
+function bridgeDrawing(canvas, support) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const loose = support === "loose";
+  const shift = loose ? 23 : 0;
+  ctx.clearRect(0,0,480,215);
+  function line(colour, width, points) {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.stroke();
+  }
+  function arrow(x,y,dx,dy,colour) {
+    const tipX = x + dx;
+    const tipY = y + dy;
+    const angle = Math.atan2(dy,dx);
+    line(colour,4,[[x,y],[tipX,tipY]]);
+    for (const offset of [-.5,.5]) {
+      line(colour,4,[[tipX,tipY],[tipX-11*Math.cos(angle+offset),tipY-11*Math.sin(angle+offset)]]);
+    }
+  }
+
+  line("#8dcfca",3,[[32,181],[448,181]]);
+  ctx.fillStyle = support === "firm" ? "#beffd8" : "#88bab9";
+  ctx.fillRect(55-shift,146,53,35);
+  ctx.fillRect(372+shift,146,53,35);
+  line("#d6fffa",4,[[82-shift,94],[398+shift,94]]);
+  ctx.beginPath();
+  ctx.moveTo(82-shift,147);
+  ctx.quadraticCurveTo(240,loose ? 42 : -25,398+shift,147);
+  ctx.strokeStyle = "#f9e35a";
+  ctx.lineWidth = 9;
+  ctx.stroke();
+  if (support) {
+    const loadY = loose ? 94 : 58;
+    arrow(240,13,0,loadY-17,"#fff");
+    arrow(78-shift,148,-34,0,"#ffe780");
+    arrow(402+shift,148,34,0,"#ffe780");
+  }
+}
+
+function bridgeMission() {
+  const visual = node("div", "", "scene");
+  const figure = node("figure");
+  const canvas = node("canvas");
+  canvas.width = 480;
+  canvas.height = 215;
+  canvas.setAttribute("aria-hidden","true");
+  const caption = node("figcaption", "Simplified arch model. The ends are where the arch meets the supports.");
+  figure.append(canvas,caption);
+  visual.append(figure);
+  bridgeDrawing(canvas);
+
+  if (state.step === 0) {
+    show("Cross the harbour", node("p", "Your bridge needs to carry a load across the harbour. First, predict what a loaded arch will do if its ends can slide."),
+      layout(question({
+        prompt:"What do you think will happen?", options:[["spread","The ends will spread out"],["still","The ends will stay where they are"]],
+        action:"Save my prediction", hint:"Imagine pushing down on the middle of a curved strip.",
+        check(value) {
+          state.prediction = value;
+          return {ok:true,text:"Prediction saved. Run both tests to see what happens."};
+        },
+        nextLabel:"Go to the bridge test", next:() => {state.step = 1; bridgeMission();}
+      }),visual));
+    return;
+  }
+
+  const controls = node("div");
+  const actions = node("div","","actions");
+  const report = node("p","","feedback");
+  report.setAttribute("role","status");
+  const log = node("ul","","test-log");
+  log.setAttribute("aria-label","Bridge test results");
+  const onward = button("Explain the result", explainBridge);
+  onward.disabled = true;
+  const results = {loose:"Loose ends: the feet slide out and the arch drops.",firm:"Firm supports: the feet stay in place and the arch keeps its shape."};
+  function test(support) {
+    bridgeDrawing(canvas,support);
+    state.tests[support] = true;
+    caption.textContent = "White arrow = load down. Orange arrows = push out at the ends.";
+    log.replaceChildren(...Object.keys(state.tests).map(key=>node("li",results[key])));
+    report.textContent = results[support];
+    if (support === "loose") {
+      report.textContent += state.prediction === "spread" ? " This matches your prediction." : " Compare this result with your prediction.";
+    }
+    onward.disabled = !state.tests.loose || !state.tests.firm;
+  }
+  actions.append(button("Test loose ends",() => test("loose")),button("Test firm supports",() => test("firm"),false));
+  controls.append(node("h3","Run both tests"), node("p","Use the same load. Change what holds the ends of the arch."),
+    actions,report,log, hint("Look at the feet of the arch as you change the supports."),onward);
+  show("Cross the harbour", node("p","Compare what happens when the ends can slide and when they are held in place."),layout(controls,visual));
+}
+
+function explainBridge() {
+  const visual = node("div","","scene");
+  const canvas = node("canvas");
+  canvas.width = 480;
+  canvas.height = 215;
+  canvas.setAttribute("aria-hidden","true");
+  visual.append(canvas,node("p","Load pushes down. The arch pushes out at the ends."));
+  bridgeDrawing(canvas,"firm");
+  show("Cross the harbour",node("p","You tested the same arch with two different supports."),
+    layout(question({
+      prompt:"Why did the firm supports help?", options:[["lighter","They made the load lighter"],["push","They resisted the outward push"],["away","They moved the load away from the middle"]],
+      hint:"What was different at the ends of the arch?",
+      check:value=>value==="push" ? {ok:true,text:"Firm supports resist the outward push at the ends. An arch sends forces down and out towards its supports."} :
+        {ok:false,text:"The load stayed the same in both tests. Look at what the supports changed."},
+      nextLabel:"Finish the missions",next:nextMission
+    }),visual));
+}
+
+function finish() {
+  const field = node("fieldset","","object-picks");
+  const options = node("div","","options");
+  const result = node("p","","feedback");
+  result.setAttribute("role","status");
+  const prompts = [
+    ["A bike or scooter","Look for parts that move, turn or help it stop."],
+    ["A phone or computer","Think about what you touch and what happens in response."],
+    ["A tap or drink bottle","Look for parts that let water flow or stop it leaking."],
+    ["Something else in my room","Think about what it does and what it is made from."]
+  ];
+  prompts.forEach(([label,tip],i)=>{
+    const input=node("input","","pick");
+    input.id="object-"+i;
+    input.type="radio";
+    input.name="object";
+    const option=node("label",label);
+    option.htmlFor=input.id;
+    input.addEventListener("change",()=>{result.textContent=tip;});
+    options.append(input,option);
+  });
+  field.append(node("legend","Pick an item for your next lesson activity"),options,result);
+  const action = node("div","","actions");
+  action.append(button("Play again",()=>{
+    Object.assign(state,{mission:-1,step:0,prediction:"",tests:{}});
+    intro();
+  },false));
+  show("All four missions complete",node("p","Return to your Canvas lesson and complete the H5P quiz."),field,action);
+}
+
+intro();
+</script>
+</body>
+</html>
